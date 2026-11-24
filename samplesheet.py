@@ -142,12 +142,13 @@ def rows(args: argparse.Namespace) -> None:
   :return: None
   """
   rows_samplesheet(args.samplesheet, args.columns,
-                   args.optional, args.csv)
+                   args.optional, args.fastq, args.csv)
 
 
 def rows_samplesheet(samplesheet: Path,
     required_columns: list[str] | None = None,
     optional_columns: list[str] | None = None,
+    fastq_dir: Path | None = None,
     output_csv: bool = False) -> None:
   """
   Returns selected columns from samplesheet file.
@@ -155,6 +156,7 @@ def rows_samplesheet(samplesheet: Path,
   :param samplesheet: path to samplesheet file
   :param required_columns: required columns to read
   :param optional_columns: optional columns to read
+  :param fastq_dir: directory containing fastq files
   :param output_csv: output CSV instead of tab delimited
   :return: None
   """
@@ -172,20 +174,25 @@ def rows_samplesheet(samplesheet: Path,
       if missing_columns:
         raise argparse.ArgumentTypeError(
           f"ERROR: Columns {missing_columns} not found in samplesheet")
-    values = []
+    values = {}
     for column in required_columns:
       if not row[column]:
         raise argparse.ArgumentTypeError(
           f"ERROR: Empty value found in required column '{column}' at row {row_num} of samplesheet")
-      values.append(row[column])
-    values.extend([row[column] if column in row else ""
-                   for column in optional_columns])
+      values[column] = row[column]
+    values.update({column: row[column] if column in row else ""
+                   for column in optional_columns})
+    if fastq_dir:
+      if FASTQ_1_COLUMN in values and values[FASTQ_1_COLUMN]:
+        values[FASTQ_1_COLUMN] = fastq_dir / Path(values[FASTQ_1_COLUMN]).name
+      if FASTQ_2_COLUMN in values and values[FASTQ_2_COLUMN]:
+        values[FASTQ_2_COLUMN] = fastq_dir / Path(values[FASTQ_2_COLUMN]).name
     samplesheet_rows.append(values)
   delimiter = "," if output_csv else "\t"
   quoting = csv.QUOTE_MINIMAL if output_csv else csv.QUOTE_NONE
   csv_writer = csv.writer(sys.stdout, delimiter=delimiter, quoting=quoting)
   for values in samplesheet_rows:
-    csv_writer.writerow(values)
+    csv_writer.writerow(values.values())
 
 
 def merge(args: argparse.Namespace) -> None:
@@ -396,6 +403,11 @@ def main(argv: list[str] | None = None):
     "-o", "--optional",
     nargs="+",
     help="Header of optional columns to read. Missing columns will be present in the output but will contain empty strings"
+  )
+  rows_parser.add_argument(
+    "-f", "--fastq",
+    type=Path,
+    help="Directory where FASTQ files are located instead of samplesheet. (default: not used)"
   )
   rows_parser.add_argument(
     "--csv", action="store_true", default=False,
