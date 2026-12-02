@@ -190,7 +190,9 @@ def rows_samplesheet(samplesheet: Path,
     samplesheet_rows.append(values)
   delimiter = "," if output_csv else "\t"
   quoting = csv.QUOTE_MINIMAL if output_csv else csv.QUOTE_NONE
-  csv_writer = csv.writer(sys.stdout, delimiter=delimiter, quoting=quoting)
+  line_terminator = "\r\n" if output_csv else "\n"
+  csv_writer = csv.writer(sys.stdout, delimiter=delimiter, quoting=quoting,
+                          lineterminator=line_terminator)
   for values in samplesheet_rows:
     csv_writer.writerow(values.values())
 
